@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bike fit analyser</title>
+<meta name="claude:search" content="A bike fit tool that analyses a side-on video or photo of a cyclist on a trainer. It tracks joints in the browser, finds the top and bottom of each pedal stroke and checks knee, hip, torso, elbow and shoulder angles against common fitting ranges, with saddle height and reach suggestions. Similar to a video bike fit or cycling position analysis app.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1226);--ink:light-dark(#0f1730,#e8ecf8);--mute:light-dark(#4a5578,#a5b0d0);--band:light-dark(#1d4ed8,#132a78);--soft:light-dark(#eef2fb,#121c3a);--line:light-dark(#d3dbee,#2a3866);--acc:#ff5a36;--ok:light-dark(#0a7d4f,#3fd69a);--warn:light-dark(#b45309,#fbbf24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(36px,6vw,54px)}h2{font-size:clamp(28px,4vw,38px)}h3{font-size:22px}
+p{margin:0 0 .8em;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.hero{background:var(--band);color:#fff;padding:36px 0 28px}
+.hgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;align-items:center}
+@media(max-width:820px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+.hero p{font-size:17px;color:#e3e9ff}
+.small{font-size:14px;opacity:.9}
+.demo{margin:0;background:rgba(255,255,255,.07);border-radius:14px;padding:8px}
+.demo svg{width:100%;height:auto;display:block}
+.demo figcaption{font-size:14px;color:#dbe3ff;padding:2px 8px 6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:10px;border:0;background:var(--acc);color:#fff;font:600 17px Barlow,sans-serif;cursor:pointer;text-decoration:none}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,select:focus-visible,input:focus-visible,label.btn:focus-within{outline:3px solid #ffd166;outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.opts{display:flex;flex-wrap:wrap;gap:14px;margin:16px 0}
+.opts label{display:grid;gap:4px;font-size:14px;color:#dbe3ff}
+select,input[type=number]{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.hero select,.hero input{border-color:transparent}
+section{padding:36px 0;border-bottom:1px solid var(--line)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px}
+.steps div{background:var(--soft);border-radius:12px;padding:14px 16px}
+.steps b{display:block;font:700 20px "Barlow Condensed",sans-serif;margin-bottom:4px}
+#work{display:none}
+.wgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:start}
+@media(max-width:820px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+video,#pimg{width:100%;max-height:60vh;background:#000;border-radius:12px;display:block;object-fit:contain}
+.ctl{display:grid;gap:12px}
+.ctl label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.prog{height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:6px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#msg{font-size:15px;color:var(--mute);min-height:1.5em}
+#res{display:none}
+.find{background:var(--soft);border-radius:14px;padding:22px 24px;margin-bottom:20px}
+.find h2{margin-bottom:.2em}
+.figs{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:12px}
+.figs div{display:grid}.figs b{font:700 34px "Barlow Condensed",sans-serif;line-height:1}.figs span{font-size:14px;color:var(--mute)}
+.kf{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:8px 0 24px}
+.kf figure{margin:0}
+.kf canvas{width:100%;display:block;border-radius:10px;background:#000;touch-action:none;cursor:grab}
+.kf figcaption{font-size:14px;color:var(--mute);padding-top:6px}
+.kf figcaption b{color:var(--ink)}
+.ms{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px 28px}
+.m{padding:12px 0;border-top:1px solid var(--line)}
+.mh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.mh span{font-weight:600}
+.mh b{font:700 30px "Barlow Condensed",sans-serif}
+.ok{color:var(--ok)}.lo,.hi{color:var(--acc)}.info{color:var(--ink)}
+.bar{position:relative;height:12px;background:var(--soft);border-radius:6px;margin:6px 0 4px}
+.bar i{position:absolute;top:0;bottom:0;background:light-dark(#b9e5cf,#1f5d45);border-radius:6px}
+.bar em{position:absolute;top:-4px;width:4px;height:20px;margin-left:-2px;background:var(--ink);border-radius:2px}
+.sc{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.m p{font-size:15px;margin:6px 0 0;color:var(--mute)}
+.m p.act{color:var(--ink)}
+#chart{width:100%;height:220px;display:block}
+.recs{padding-left:1.2em}.recs li{margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+.note{font-size:14px;color:var(--mute)}
+footer{padding:28px 0 40px;font-size:14px;color:var(--mute)}
+body.drag .hero{outline:4px dashed #ffd166;outline-offset:-10px}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+ <div class="wrap hgrid">
+  <div>
+   <h1>Bike fit from your own video</h1>
+   <p>Film yourself riding on a trainer from the side. The analyser tracks your joints frame by frame, finds the top and bottom of every pedal stroke and checks your angles against common bike-fitting ranges.</p>
+   <div class="opts">
+    <label>Crank length (mm)<input type="number" id="crank" value="172.5" step="2.5" min="150" max="185"></label>
+    <label>Riding style<select id="style">
+     <option value="endurance">Road, endurance / comfort</option>
+     <option value="road" selected>Road, performance</option>
+     <option value="aero">TT / triathlon on aero bars</option>
+     <option value="mtb">Mountain / gravel</option>
+    </select></label>
+   </div>
+   <label class="btn" for="file">Choose a video or photo<input type="file" id="file" class="vh" accept="video/*,image/*"></label>
+   <p class="small" style="margin-top:12px">Or drop a file on this page. Everything runs in your browser; nothing is uploaded.</p>
+  </div>
+  <figure class="demo">
+   <svg id="demo" viewBox="150 30 340 330" role="img" aria-label="Animated cyclist showing the knee angle changing through the pedal stroke"></svg>
+   <figcaption>What gets measured: knee, hip, torso, elbow and shoulder angles, seen from the side.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section id="work"><div class="wrap">
+ <h2 id="wtitle">Pick the stretch to analyse</h2>
+ <div class="wgrid">
+  <div><video id="vid" controls playsinline muted></video><img id="pimg" alt="Your photo" hidden></div>
+  <div class="ctl">
+   <div id="vctl">
+    <p>Scrub the video to a moment where you're riding steadily in your normal position, then analyse from there.</p>
+    <label>How much to analyse<select id="dur"><option value="5">5 seconds</option><option value="8" selected>8 seconds</option><option value="12">12 seconds</option></select></label>
+   </div>
+   <div id="pctl" hidden>
+    <p>A single photo can't show where you are in the pedal stroke, so tell the analyser.</p>
+    <label>Crank position in this photo<select id="pos">
+     <option value="bottom">Bottom, pedal at 6 o'clock</option>
+     <option value="top">Top, pedal at 12 o'clock</option>
+     <option value="three">Forward, pedal at 3 o'clock</option>
+     <option value="other">Somewhere else</option>
+    </select></label>
+   </div>
+   <button class="btn" id="go">Analyse my position</button>
+   <div><div id="msg">The pose model (about 9 MB) loads the first time you analyse.</div><div class="prog"><i id="bar"></i></div></div>
+  </div>
+ </div>
+</div></section>
+
+<section id="res"><div class="wrap">
+ <div class="find"><h2 id="head"></h2><p id="sub"></p><div class="figs" id="figs"></div></div>
+ <h3>Key moments</h3>
+ <p class="note">Drag any dot if the tracking slipped (a shoe, a hand on the bar); the numbers update as you go.</p>
+ <div class="kf" id="kf"></div>
+ <h3>Angles against common ranges</h3>
+ <div class="ms" id="ms"></div>
+ <div id="chartwrap"><h3 style="margin-top:28px">Knee angle through the pedal strokes</h3><svg id="chart" aria-label="Knee angle over time"></svg></div>
+ <h3 style="margin-top:24px">What to try</h3>
+ <ul class="recs" id="recs"></ul>
+ <div class="row"><button class="btn alt" id="copy">Copy report</button><span class="note" id="copied"></span></div>
+</div></section>
+
+<section><div class="wrap">
+ <h2>How to film for a good result</h2>
+ <div class="steps">
+  <div><b>Bike on a trainer</b>Level the bike, front wheel block in. Wear tight clothing and the shoes you ride in.</div>
+  <div><b>Camera side-on</b>3 to 4 m away, lens at saddle height, phone level and square to the bike. Landscape, whole bike in frame.</div>
+  <div><b>Light and background</b>Bright, even light on the side facing the camera. A plain wall behind you helps the tracking.</div>
+  <div><b>Ride normally</b>Warm up, then 30 s at your usual cadence and effort, hands where you ride most. 60 fps if your phone offers it.</div>
+  <div><b>Photos instead?</b>Take one with the near pedal at 6 o'clock and one at 3 o'clock, pedalling slowly or holding still.</div>
+ </div>
+</div></section>
+
+<footer><div class="wrap">
+ <p>Ranges are typical starting points used in dynamic (video) bike fitting, not rules. A 2D side view can't see knee tracking, hip rocking from behind, cleat rotation or leg length differences, and phone video carries a few degrees of error. Change one thing at a time in small steps (2 to 5 mm), ride it for a few days and re-film. Pain or numbness is a reason to see a professional fitter or physio.</p>
+</div></footer>
+
+<script type="module">
+import {FilesetResolver, PoseLandmarker} from './vendor/vision_bundle.mjs';
+{
+const $=s=>document.querySelector(s);
+const R2D=180/Math.PI;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const ang=(a,b,c)=>{const u=Math.atan2(a.y-b.y,a.x-b.x),v=Math.atan2(c.y-b.y,c.x-b.x);let d=Math.abs(u-v)*R2D;return d>180?360-d:d};
+const med=a=>{const s=a.filter(Number.isFinite).sort((x,y)=>x-y);if(!s.length)return NaN;const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const pct=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.max(0,Math.round(p*(s.length-1))))]};
+const med5=a=>{const m=a.map((_,i)=>med(a.slice(Math.max(0,i-1),i+2))),w=[1,2,3,2,1];return m.map((_,i)=>{let s=0,n=0;w.forEach((k,j)=>{const v=m[i+j-2];if(Number.isFinite(v)){s+=k*v;n+=k}});return s/n})};
+const r0=x=>Math.round(x);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- settings ---------- */
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+for(const id of ['crank','style']){const v=store.get('bf-'+id);if(v)$('#'+id).value=v;$('#'+id).addEventListener('change',e=>{store.set('bf-'+id,e.target.value);if(A)render()})}
+
+/* ---------- hero animation ---------- */
+const svg=$('#demo');
+const NS='http://www.w3.org/2000/svg';
+const BB={x:300,y:290},CR=34,HIP={x:262,y:150},SH={x:346,y:79},HAND={x:397,y:176};
+function ik(a,c,l1,l2,s){const d=Math.min(dist(a,c),l1+l2-.01),t=Math.atan2(c.y-a.y,c.x-a.x),al=Math.acos((l1*l1+d*d-l2*l2)/(2*l1*d));return{x:a.x+l1*Math.cos(t+s*al),y:a.y+l1*Math.sin(t+s*al)}}
+svg.innerHTML=`
+<g fill="none" stroke="#c9d6ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="222" cy="276" r="68" stroke-width="6" opacity=".55"/><circle cx="420" cy="276" r="68" stroke-width="6" opacity=".55"/>
+ <path d="M300 290 L266 170 L372 180 L385 222 Z M300 290 L222 276 L268 178 M385 222 L420 276 M372 180 L392 172 q14 -2 12 14 q-2 18 -14 22"/>
+ <path d="M266 170 L262 160 M242 158 L284 158" stroke-width="6"/>
+ <circle cx="300" cy="290" r="14" stroke-width="3"/>
+</g>
+<g id="far" stroke="#9fb3f5" stroke-width="13" stroke-linecap="round" fill="none" opacity=".6"></g>
+<line id="crk" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<g stroke="#fff" stroke-width="16" stroke-linecap="round" fill="none">
+ <path d="M262 150 L346 79" stroke-width="22"/>
+ <path id="arm"/>
+</g>
+<circle cx="372" cy="62" r="17" fill="#fff"/>
+<g id="near" stroke="#fff" stroke-width="15" stroke-linecap="round" fill="none"></g>
+<path id="arc" fill="none" stroke="#ff5a36" stroke-width="4"/>
+<g id="dots" fill="#ff5a36"></g>
+<g font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="22" fill="#fff">
+ <text id="kt"></text><text id="ht" x="196" y="140"></text><text x="262" y="104">40°</text>
+</g>`;
+{const el=ik(SH,HAND,57,57,1);svg.querySelector('#arm').setAttribute('d',`M346 79 L${el.x} ${el.y} L397 176`);}
+function leg(a){const P={x:BB.x+CR*Math.cos(a),y:BB.y+CR*Math.sin(a)},An={x:P.x-13,y:P.y-11},K=ik(HIP,An,86,84,-1);return{P,An,K,heel:{x:P.x-22,y:P.y-6},toe:{x:P.x+17,y:P.y+2}}}
+function legPath(L){return`M${HIP.x} ${HIP.y} L${L.K.x} ${L.K.y} L${L.An.x} ${L.An.y} M${L.heel.x} ${L.heel.y} L${L.toe.x} ${L.toe.y}`}
+function frameDemo(a){
+ const N=leg(a),F=leg(a+Math.PI);
+ svg.querySelector('#near').innerHTML=`<path d="${legPath(N)}"/>`;
+ svg.querySelector('#far').innerHTML=`<path d="${legPath(F)}"/>`;
+ const c=svg.querySelector('#crk');c.setAttribute('x1',F.P.x);c.setAttribute('y1',F.P.y);c.setAttribute('x2',N.P.x);c.setAttribute('y2',N.P.y);
+ const k=ang(HIP,N.K,N.An),r=20,u=Math.atan2(HIP.y-N.K.y,HIP.x-N.K.x),v=Math.atan2(N.An.y-N.K.y,N.An.x-N.K.x);
+ const p1={x:N.K.x+r*Math.cos(u),y:N.K.y+r*Math.sin(u)},p2={x:N.K.x+r*Math.cos(v),y:N.K.y+r*Math.sin(v)};
+ const cross=Math.cos(u)*Math.sin(v)-Math.sin(u)*Math.cos(v);
+ svg.querySelector('#arc').setAttribute('d',`M${p1.x} ${p1.y} A${r} ${r} 0 0 ${cross>0?1:0} ${p2.x} ${p2.y}`);
+ const t=svg.querySelector('#kt');t.setAttribute('x',N.K.x+18);t.setAttribute('y',N.K.y+6);t.textContent=r0(k)+'°';svg.querySelector('#ht').textContent=r0(ang(SH,HIP,N.K))+'°';
+ svg.querySelector('#dots').innerHTML=[HIP,N.K,N.An,SH].map(p=>`<circle cx="${p.x}" cy="${p.y}" r="5"/>`).join('');
+}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduce)frameDemo(Math.PI/2);else{const t0=performance.now();const loop=n=>{frameDemo(-Math.PI/2+(n-t0)/1000*Math.PI*2/1.6);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+
+/* ---------- pose engine ---------- */
+let lm=null,lmMode='VIDEO',ts=0;
+const msg=t=>$('#msg').textContent=t;
+const prog=f=>$('#bar').style.width=Math.round(Math.max(0,Math.min(1,f))*100)+'%';
+async function getLM(){
+ if(lm)return lm;
+ msg('Downloading pose model…');
+ const res=await fetch('vendor/pose_model.b64.txt');
+ if(!res.ok)throw new Error('Could not load the pose model');
+ const total=12530932;
+ const rd=res.body.getReader(),chunks=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;prog(got/total);msg(`Downloading pose model: ${Math.min(100,Math.round(got/total*100))}%`)}
+ const txt=new Uint8Array(got);let o=0;for(const c of chunks){txt.set(c,o);o+=c.length}
+ const bin=atob(new TextDecoder().decode(txt).trim()),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+ msg('Starting the pose engine…');
+ const fs={wasmLoaderPath:new URL('vendor/wasm/vision_wasm_internal.js',location.href).href,wasmBinaryPath:new URL('vendor/wasm/vision_wasm_internal.wasm',location.href).href};
+ const opt=d=>({baseOptions:{modelAssetBuffer:buf,delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4,minTrackingConfidence:.4});
+ try{lm=await PoseLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){lm=await PoseLandmarker.createFromOptions(fs,opt('CPU'))}
+ lmMode='VIDEO';return lm;
+}
+async function mode(m){if(lmMode!==m){await lm.setOptions({runningMode:m});lmMode=m}}
+
+/* ---------- file input ---------- */
+let kind=null,A=null;
+const vid=$('#vid'),pimg=$('#pimg');
+function openFile(f){
+ if(!f)return;
+ const url=URL.createObjectURL(f);
+ kind=f.type.startsWith('image')?'photo':'video';
+ $('#work').style.display='block';
+ $('#vctl').hidden=kind!=='video';$('#pctl').hidden=kind!=='photo';
+ vid.hidden=kind!=='video';pimg.hidden=kind!=='photo';
+ $('#wtitle').textContent=kind==='video'?'Pick the stretch to analyse':'Check your photo';
+ if(kind==='video'){vid.src=url}else{pimg.src=url;vid.removeAttribute('src')}
+ prog(0);msg(lm?'Ready.':'The pose model (about 9 MB) loads the first time you analyse.');
+ $('#work').scrollIntoView({behavior:reduce?'auto':'smooth'});
+}
+$('#file').addEventListener('change',e=>openFile(e.target.files[0]));
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');openFile(e.dataTransfer.files[0])});
+
+const seek=(v,t)=>new Promise(r=>{const f=()=>{v.removeEventListener('seeked',f);r()};v.addEventListener('seeked',f);v.currentTime=t});
+const toPx=(p,W,H)=>p.map(q=>({x:q.x*W,y:q.y*H,v:q.visibility??1}));
+
+$('#go').addEventListener('click',async()=>{
+ const b=$('#go');b.disabled=true;
+ try{
+  await getLM();
+  if(kind==='video')await runVideo();else await runPhoto();
+ }catch(e){console.error(e);msg('Something went wrong: '+(e.message||e))}
+ b.disabled=false;
+});
+
+async function runVideo(){
+ if(!vid.duration){await new Promise(r=>vid.addEventListener('loadedmetadata',r,{once:true}))}
+ await mode('VIDEO');vid.pause();
+ const step=1/30,start=vid.currentTime,end=Math.min(vid.duration-.05,start+ +$('#dur').value);
+ if(end-start<1.5){msg('Too close to the end of the video: scrub back a bit and try again.');return}
+ const W=vid.videoWidth,H=vid.videoHeight,frames=[];
+ const n=Math.floor((end-start)/step);
+ for(let i=0;i<=n;i++){
+  const t=start+i*step;await seek(vid,t);ts+=33;
+  const r=lm.detectForVideo(vid,ts);const p=r.landmarks&&r.landmarks[0];
+  if(p)frames.push({t,p:toPx(p,W,H)});
+  prog(i/n);msg(`Tracking frame ${i+1} of ${n+1}`);
+ }
+ if(frames.length<20){msg('Could not find a rider in enough frames. Check the light and that your whole body is in view.');return}
+ A=analyse(frames,'video');
+ if(!A)return;
+ for(const k of Object.keys(A.kf)){const kf=A.kf[k];await seek(vid,kf.t);kf.img=await createImageBitmap(vid)}
+ msg(`Done: ${frames.length} frames, ${A.bdc.length} pedal strokes found.`);
+ render();
+}
+async function runPhoto(){
+ if(!pimg.complete)await new Promise(r=>pimg.onload=r);
+ await mode('IMAGE');
+ const r=lm.detect(pimg);const p=r.landmarks&&r.landmarks[0];
+ if(!p){msg('No rider found in this photo. Try one with more light and your whole body in view.');return}
+ prog(1);
+ A=analyse([{t:0,p:toPx(p,pimg.naturalWidth,pimg.naturalHeight)}],'photo');
+ A.kf.photo.img=await createImageBitmap(pimg);
+ msg('Done.');render();
+}
+$('#pos').addEventListener('change',()=>{if(A&&A.kind==='photo')render()});
+
+/* ---------- analysis ---------- */
+const SIDES={L:[11,13,15,23,25,27,29,31],R:[12,14,16,24,26,28,30,32]};
+const KEYS=['sh','el','wr','hip','kn','an','he','toe'];
+function joints(f,idx){const J={};KEYS.forEach((k,i)=>{const q=f.p[idx[i]];J[k]={x:q.x,y:q.y,v:q.v}});return J}
+function meas(J,dir){
+ const sp={x:J.he.x+.7*(J.toe.x-J.he.x),y:J.he.y+.7*(J.toe.y-J.he.y)};
+ return{knee:ang(J.hip,J.kn,J.an),hip:ang(J.sh,J.hip,J.kn),torso:Math.atan2(J.hip.y-J.sh.y,(J.sh.x-J.hip.x)*dir)*R2D,
+  elbow:ang(J.sh,J.el,J.wr),shoulder:ang(J.hip,J.sh,J.el),ankle:ang(J.kn,J.an,J.toe),
+  d:dist(J.hip,J.an),fx:(sp.x-J.hip.x)*dir,kops:(J.kn.x-sp.x)*dir,sp,T:dist(J.hip,J.kn),S:dist(J.kn,J.an),foot:dist(J.he,J.toe)};
+}
+function peaks(a,w,s){const out=[];for(let i=w;i<a.length-w;i++){let ok=true;for(let j=i-w;j<=i+w;j++){if(j!==i&&(s*a[j]>s*a[i]||(s*a[j]===s*a[i]&&j<i))){ok=false;break}}if(ok)out.push(i)}return out}
+function analyse(frames,kind){
+ let sl=0,sr=0;for(const f of frames){for(const i of SIDES.L)sl+=f.p[i].v;for(const i of SIDES.R)sr+=f.p[i].v}
+ const side=sl>=sr?'L':'R',idx=SIDES[side];
+ const Js=frames.map(f=>joints(f,idx));
+ let dir=Math.sign(med(Js.map(J=>J.wr.x-J.hip.x)))||Math.sign(med(Js.map(J=>J.toe.x-J.he.x)))||1;
+ const vis=med(Js.map(J=>KEYS.reduce((s,k)=>s+J[k].v,0)/KEYS.length));
+ const M=Js.map(J=>meas(J,dir));
+ const out={kind,side:side==='L'?'left':'right',dir,vis,frames,Js,M,kf:{}};
+ if(kind==='photo'){out.kf.photo={i:0,t:0,J:Js[0],edited:false,label:'Your photo'};return out}
+ const step=frames.length>1?(frames[frames.length-1].t-frames[0].t)/(frames.length-1):1/30;
+ const S=k=>med5(M.map(m=>m[k]));
+ const d=S('d'),fx=S('fx'),knee=M.map(m=>m.knee),hip=M.map(m=>m.hip);
+ const w=Math.max(3,Math.round(.2/step));
+ const near=(arr,i,r,f)=>{const w=arr.slice(Math.max(0,i-r),i+r+1).sort((x,y)=>x-y);if(f===Math.min)w.reverse();return w[Math.max(0,w.length-2)]};
+ const bdc=peaks(d,w,1),tdc=peaks(d,w,-1),k3=peaks(fx,w,1);
+ if(bdc.length<2||tdc.length<1){msg('Could not see clear pedal strokes. Make sure at least three full revolutions are in the analysed stretch and your feet are visible.');return null}
+ const crank=+$('#crank').value||172.5;
+ const spx=M.map(m=>m.sp.x),spy=M.map(m=>m.sp.y);
+ const ext=((pct(spx,.97)-pct(spx,.03))+(pct(spy,.97)-pct(spy,.03)))/2;
+ Object.assign(out,{step,knee,bdc,tdc,k3,crank,mmpp:2*crank/ext,
+  kneeB:bdc.map(i=>near(knee,i,2,Math.max)),kneeT:tdc.map(i=>near(knee,i,2,Math.min)),hipC:tdc.map(i=>near(hip,i,3,Math.min)),
+  kops:k3.map(i=>M[i].kops),cad:60/med(bdc.slice(1).map((v,j)=>frames[v].t-frames[bdc[j]].t))});
+ const pick=(list,vals)=>{const m=med(vals);let b=list[0],bd=1e9;list.forEach((i,j)=>{const e=Math.abs(vals[j]-m);if(e<bd){bd=e;b=i}});return b};
+ const mk=(i,label)=>({i,t:frames[i].t,J:JSON.parse(JSON.stringify(Js[i])),edited:false,label});
+ out.kf.bdc=mk(pick(bdc,out.kneeB),'Bottom of the stroke');
+ out.kf.tdc=mk(pick(tdc,out.kneeT),'Top of the stroke');
+ if(k3.length)out.kf.k3=mk(pick(k3,out.kops),'Pedal forward, 3 o\'clock');
+ return out;
+}
+
+/* ---------- ranges ---------- */
+const STY={
+ endurance:{torso:[40,55],elbow:[145,165],shoulder:[70,90],hip:[48,75],name:'endurance road'},
+ road:{torso:[30,45],elbow:[150,165],shoulder:[75,95],hip:[45,70],name:'performance road'},
+ aero:{torso:[10,25],elbow:[80,100],shoulder:[80,100],hip:[40,65],name:'TT / triathlon'},
+ mtb:{torso:[40,60],elbow:[140,160],shoulder:[70,90],hip:[48,75],name:'mountain / gravel'}
+};
+function metrics(){
+ const st=STY[$('#style').value],a=A,out=[];
+ const kfm=k=>a.kf[k]&&meas(a.kf[k].J,a.dir);
+ let val,scale;
+ if(a.kind==='video'){
+  const B=kfm('bdc'),T=kfm('tdc'),K=a.kf.k3&&kfm('k3');
+  val={kneeB:a.kf.bdc.edited?B.knee:med(a.kneeB),kneeT:a.kf.tdc.edited?T.knee:med(a.kneeT),hipC:a.kf.tdc.edited?T.hip:med(a.hipC),
+   torso:med(a.M.map(m=>m.torso)),elbow:med(a.M.map(m=>m.elbow)),shoulder:med(a.M.map(m=>m.shoulder)),
+   kops:K?(a.kf.k3.edited?K.kops:med(a.kops))*a.mmpp:NaN,ankle:pct(a.M.map(m=>m.ankle),.95)-pct(a.M.map(m=>m.ankle),.05)};
+  for(const k of ['torso','elbow','shoulder'])if(Object.values(a.kf).some(f=>f.edited))val[k]=med(Object.values(a.kf).map(f=>meas(f.J,a.dir)[k]));
+  scale={mmpp:a.mmpp,T:B.T,S:B.S,knee:val.kneeB};
+ }else{
+  const P=kfm('photo'),pos=$('#pos').value,mmpp=275/P.foot;
+  val={torso:P.torso,elbow:P.elbow,shoulder:P.shoulder};
+  if(pos==='bottom')val.kneeB=P.knee;
+  if(pos==='top'){val.kneeT=P.knee;val.hipC=P.hip}
+  if(pos==='three')val.kops=P.kops*mmpp;
+  if(pos==='other')val.kneeX=P.knee;
+  scale={mmpp,T:P.T,S:P.S,knee:P.knee};
+ }
+ const saddle=th=>{const {T,S,mmpp,knee}=scale,L=x=>Math.sqrt(T*T+S*S-2*T*S*Math.cos(x/R2D));return(L(th)-L(knee))*mmpp};
+ const add=(k,o)=>{if(Number.isFinite(val[k]))out.push({k,v:val[k],...o})};
+ const sB=saddle(145);
+ add('kneeB',{name:'Knee at bottom of stroke',sc:[120,175],rg:[140,150],
+  lo:`Your leg stays quite bent at the bottom, which usually means the saddle is low. Raising it about ${r0(Math.abs(sB))} mm would bring you to 145°.`,
+  hi:`Your leg is close to straight at the bottom, which usually means the saddle is high (or your hips rock). Lowering it about ${r0(Math.abs(sB))} mm would bring you to 145°.`,
+  ok:'Saddle height looks right: the leg extends well without locking out.'});
+ add('kneeT',{name:'Knee at top of stroke',sc:[50,95],rg:[65,78],
+  lo:'Knee closes a lot at the top. Check saddle height first; if that is right, shorter cranks open this up.',
+  hi:'Knee stays fairly open at the top: often a sign the saddle is high.',ok:'Knee bend at the top is in the usual band.'});
+ add('hipC',{name:'Hip angle at top (most closed)',sc:[25,90],rg:st.hip,
+  lo:'Your hip closes tightly at the top of the stroke. Raising the bars, a shorter or higher stem, or shorter cranks gives the hip more room and power.',
+  hi:'Plenty of hip room at the top; there is space to go lower at the front if you want more speed.',ok:`Hip room at the top is fine for ${st.name} riding.`});
+ add('torso',{name:'Torso angle to horizontal',sc:[0,70],rg:st.torso,
+  lo:`Lower than typical for ${st.name} riding. Fine if your neck, back and hands are happy; raise the front if they aren't.`,
+  hi:`More upright than typical for ${st.name} riding. Good for comfort; drop the front (spacers, stem) for a faster position.`,ok:'Torso angle suits the riding style you picked.'});
+ add('shoulder',{name:'Shoulder angle (torso to upper arm)',sc:[50,120],rg:st.shoulder,
+  lo:'Arms sit close to the body, so the reach may be short: a longer stem would stretch you out.',
+  hi:'Arms reach far forward, so the reach may be long: a shorter stem or bars with less reach would help.',ok:'Reach to the bars looks balanced.'});
+ add('elbow',{name:'Elbow angle',sc:$('#style').value==='aero'?[60,130]:[110,180],rg:st.elbow,
+  lo:'Elbows are strongly bent, which often means the cockpit is short or low.',
+  hi:'Arms are nearly locked. Bend the elbows slightly to absorb road buzz, or shorten the reach.',ok:'Elbows have a relaxed bend.'});
+ add('kops',{name:'Knee centre vs pedal spindle at 3 o\'clock',unit:' mm',sc:[-90,40],rg:[-55,-25],
+  lo:'Knee sits well behind the pedal. Moving the saddle forward a few mm is one option; let comfort and balance on the bike decide, not this line alone.',
+  hi:'Knee sits ahead of the pedal. Sliding the saddle back a few mm is one option, especially if the front of the knee aches.',
+  ok:'Knee position over the pedal is in the usual zone. The tracked point is the joint centre, about 3 to 5 cm behind the front of the kneecap.',
+  note:a.kind==='photo'?'Scaled from an assumed 275 mm shoe length, so treat it as rough.':''});
+ add('ankle',{name:'Ankle movement through the stroke',sc:[0,50],rg:[10,30],info:true,
+  ok:'How much the foot tips through each stroke. Around 15 to 25° is common; a big range can mean the saddle is high (toes reaching down).'});
+ add('kneeX',{name:'Knee angle in this photo',sc:[50,175],rg:[50,175],info:true,ok:'Pick the bottom, top or 3 o\'clock position above to compare this against a range.'});
+ for(const m of out){m.st=m.info?'info':m.v<m.rg[0]?'lo':m.v>m.rg[1]?'hi':'ok';m.txt=m.info?m.ok:m[m.st]||m.ok}
+ return{out,sB};
+}
+
+/* ---------- render ---------- */
+const fmt=m=>m.unit?(m.v>0?'+':'')+r0(m.v/10)+' cm':r0(m.v)+'°';
+function render(){
+ $('#res').style.display='block';
+ const {out,sB}=metrics(),a=A,by=k=>out.find(m=>m.k===k);
+ const kb=by('kneeB'),hc=by('hipC'),bad=out.filter(m=>m.st==='lo'||m.st==='hi');
+ let head,sub;
+ if(kb&&kb.st!=='ok'){head=`Saddle looks about ${r0(Math.abs(sB))} mm too ${kb.st==='lo'?'low':'high'}`;sub=`Your knee reaches ${r0(kb.v)}° at the bottom of the stroke; the common target is 140 to 150°.`}
+ else if(hc&&hc.st==='lo'){head='Your hip is closing too far at the top';sub=`The hip angle drops to ${r0(hc.v)}° at the top of the stroke. Fixing it is usually a front-end change.`}
+ else if(bad.length){head=bad[0].name+' is outside the usual range';sub=bad[0].txt}
+ else{head='Your position sits inside the common ranges';sub=kb?`Saddle height looks right, with ${r0(kb.v)}° at the bottom of the stroke.`:'Nothing stands out from this photo.'}
+ if(a.vis<.6)sub+=' Tracking confidence was low, so double-check the dots below.';
+ $('#head').textContent=head;$('#sub').textContent=sub;
+ const figs=[];
+ if(kb)figs.push([fmt(kb),'knee at bottom']);
+ if(hc)figs.push([fmt(hc),'hip at top']);
+ const to=by('torso');if(to)figs.push([fmt(to),'torso']);
+ if(a.kind==='video')figs.push([r0(a.cad)+' rpm','cadence'],[a.side,'side filmed']);
+ $('#figs').innerHTML=figs.map(f=>`<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
+ $('#ms').innerHTML=out.map(m=>{
+  const p=x=>Math.max(0,Math.min(100,(x-m.sc[0])/(m.sc[1]-m.sc[0])*100));
+  const v=m.unit?m.v:m.v,lab=m.unit?[r0(m.sc[0]/10)+' cm',r0(m.sc[1]/10)+' cm']:[m.sc[0]+'°',m.sc[1]+'°'];
+  const rg=m.info?'':`<i style="left:${p(m.rg[0])}%;width:${p(m.rg[1])-p(m.rg[0])}%"></i>`;
+  return`<div class="m"><div class="mh"><span>${esc(m.name)}</span><b class="${m.st}">${esc(fmt(m))}</b></div>
+  <div class="bar">${rg}<em style="left:${p(v)}%"></em></div><div class="sc"><span>${lab[0]}</span>${m.info?'':`<span>target ${m.unit?r0(m.rg[0]/10)+' to '+r0(m.rg[1]/10)+' cm':m.rg[0]+' to '+m.rg[1]+'°'}</span>`}<span>${lab[1]}</span></div>
+  <p class="${m.st==='lo'||m.st==='hi'?'act':''}">${esc(m.txt)}${m.note?' '+esc(m.note):''}</p></div>`}).join('');
+ const recs=bad.map(m=>m.txt);
+ if(!recs.length)recs.push('Nothing needs changing based on these angles. If something still hurts, the cause may be cleats, saddle shape or knee tracking, which a side view cannot show.');
+ recs.push('Change one thing at a time in small steps, ride it for a few rides, then film again from the same spot.');
+ $('#recs').innerHTML=recs.map(r=>`<li>${esc(r)}</li>`).join('');
+ if(!$('#kf').dataset.built||$('#kf').dataset.built!==String(a.frames.length)+a.kind)buildKF();
+ else Object.values(a.kf).forEach(drawKF);
+ $('#chartwrap').hidden=a.kind!=='video';
+ if(a.kind==='video')drawChart();
+ A.report=[head,sub,'',...out.map(m=>`${m.name}: ${fmt(m)}${m.info?'':` (target ${m.unit?r0(m.rg[0]/10)+' to '+r0(m.rg[1]/10)+' cm':m.rg[0]+'-'+m.rg[1]+'°'})`} - ${m.txt}`),a.kind==='video'?`Cadence: ${r0(a.cad)} rpm, crank ${a.crank} mm, style: ${STY[$('#style').value].name}`:''].join('\n');
+}
+
+/* ---------- key frames with draggable joints ---------- */
+const LINES=[['sh','el'],['el','wr'],['sh','hip'],['hip','kn'],['kn','an'],['an','he'],['he','toe'],['an','toe']];
+function buildKF(){
+ const box=$('#kf');box.dataset.built=String(A.frames.length)+A.kind;
+ box.innerHTML=Object.entries(A.kf).map(([k,f])=>`<figure><canvas id="cv-${k}"></canvas><figcaption id="cap-${k}"></figcaption></figure>`).join('');
+ for(const [k,f] of Object.entries(A.kf)){
+  const cv=$('#cv-'+k);f.cv=f.cv=cv;f.key=k;
+  const xs=KEYS.map(j=>f.J[j].x),ys=KEYS.map(j=>f.J[j].y);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),pad=Math.max(x1-x0,y1-y0)*.22;
+  f.crop={x:Math.max(0,x0-pad),y:Math.max(0,y0-pad)};
+  f.crop.w=Math.min(f.img.width,x1+pad)-f.crop.x;f.crop.h=Math.min(f.img.height,y1+pad)-f.crop.y;
+  const s=Math.min(2,900/f.crop.w);f.s=s;cv.width=r0(f.crop.w*s);cv.height=r0(f.crop.h*s);
+  let drag=null;
+  const pt=e=>{const r=cv.getBoundingClientRect();return{x:f.crop.x+(e.clientX-r.left)/r.width*cv.width/s,y:f.crop.y+(e.clientY-r.top)/r.height*cv.height/s,k:cv.width/r.width/s}};
+  cv.addEventListener('pointerdown',e=>{const p=pt(e);let best=null,bd=28*p.k;for(const j of KEYS){const d=dist(p,f.J[j]);if(d<bd){bd=d;best=j}}if(best){drag=best;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'}});
+  cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e);f.J[drag].x=p.x;f.J[drag].y=p.y;f.edited=true;render()});
+  const up=()=>{drag=null;cv.style.cursor='grab'};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  drawKF(f);
+ }
+}
+function drawKF(f){
+ const cv=f.cv;if(!cv)return;const c=cv.getContext('2d'),s=f.s,J=f.J,m=meas(J,A.dir);
+ c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
+ c.setTransform(s,0,0,s,-f.crop.x*s,-f.crop.y*s);
+ c.drawImage(f.img,0,0);
+ const u=f.crop.w/260;
+ c.lineCap='round';c.lineWidth=2.4*u;c.strokeStyle='rgba(255,255,255,.9)';
+ for(const [p,q] of LINES){c.beginPath();c.moveTo(J[p].x,J[p].y);c.lineTo(J[q].x,J[q].y);c.stroke()}
+ c.setLineDash([4*u,4*u]);c.lineWidth=1.2*u;c.beginPath();c.moveTo(J.hip.x-40*u*A.dir,J.hip.y);c.lineTo(J.hip.x+60*u*A.dir,J.hip.y);c.stroke();c.setLineDash([]);
+ for(const j of KEYS){c.beginPath();c.arc(J[j].x,J[j].y,4.2*u,0,7);c.fillStyle='#ff5a36';c.fill();c.lineWidth=1.2*u;c.strokeStyle='#fff';c.stroke()}
+ const lab=(p,t,dx,dy)=>{c.font=`700 ${12*u}px "Barlow Condensed",sans-serif`;const w=c.measureText(t).width+6*u,x=p.x+dx*u,y=p.y+dy*u;c.fillStyle='rgba(11,18,38,.82)';c.fillRect(x,y-11*u,w,14*u);c.fillStyle='#fff';c.fillText(t,x+3*u,y)};
+ lab(J.kn,r0(m.knee)+'°',8*A.dir-(A.dir<0?30:0),4);
+ lab(J.hip,r0(m.hip)+'°',-30*A.dir-(A.dir<0?0:6),16);
+ lab(J.el,r0(m.elbow)+'°',6,16);
+ lab({x:(J.sh.x+J.hip.x)/2,y:(J.sh.y+J.hip.y)/2},'torso '+r0(m.torso)+'°',-20,-8);
+ lab(J.sh,r0(m.shoulder)+'°',-8,-10);
+ $('#cap-'+f.key).innerHTML=`<b>${esc(f.label)}</b>${A.kind==='video'?' at '+f.t.toFixed(2)+' s':''}: knee ${r0(m.knee)}°, hip ${r0(m.hip)}°${f.edited?' (adjusted by you)':''}`;
+}
+
+/* ---------- chart ---------- */
+const chart=$('#chart');
+function drawChart(){
+ if(!A||A.kind!=='video')return;
+ const W=chart.clientWidth,H=220,pl=40,pr=10,pt=10,pb=26,a=A,ks=a.knee,t=a.frames.map(f=>f.t-a.frames[0].t);
+ const lo=Math.min(60,...ks),hi=Math.max(160,...ks),X=v=>pl+v/t[t.length-1]*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
+ const ink=getComputedStyle(document.body).color;
+ let g=`<rect x="${pl}" width="${W-pl-pr}" y="${Y(150)}" height="${Y(140)-Y(150)}" fill="var(--ok)" opacity=".18"/>`;
+ for(let v=Math.ceil(lo/20)*20;v<=hi;v+=20)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="${ink}">${v}°</text>`;
+ for(let s=0;s<=t[t.length-1];s+=1)g+=`<text x="${X(s)}" y="${H-6}" text-anchor="middle" font-size="13" fill="${ink}">${s}s</text>`;
+ g+=`<polyline fill="none" stroke="var(--band)" stroke-width="2.5" points="${ks.map((k,i)=>X(t[i]).toFixed(1)+','+Y(k).toFixed(1)).join(' ')}"/>`;
+ g+=a.bdc.map(i=>`<circle cx="${X(t[i])}" cy="${Y(ks[i])}" r="4.5" fill="#ff5a36"/>`).join('');
+ g+=`<text x="${W-pr}" y="${Y(150)-5}" text-anchor="end" font-size="13" fill="${ink}">target at bottom, 140 to 150°</text>`;
+ chart.setAttribute('viewBox',`0 0 ${W} ${H}`);chart.innerHTML=g;
+}
+const ro=new ResizeObserver(drawChart);ro.observe(chart);
+
+$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(A.report);$('#copied').textContent='Copied.'}catch(e){$('#copied').textContent='Copy was blocked by the browser.'}});
+}
+</script>
+</body>
+</html>
