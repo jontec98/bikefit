@@ -251,6 +251,10 @@ function openFile(f){
  prog(0);msg(lm?'Ready.':'The pose model (about 9 MB) loads the first time you analyse.');
  $('#work').scrollIntoView({behavior:reduce?'auto':'smooth'});
 }
+const CODEC_MSG="This browser can't play this video's format. iPhone videos are often HEVC (H.265), which most desktop browsers can't decode. Convert it to H.264 MP4 (a 720p or 1080p export works), set the iPhone camera to Most Compatible, or open this page on the phone itself.";
+const badVideo=()=>!!vid.error||(vid.readyState>=1&&!vid.videoWidth);
+vid.addEventListener('error',()=>{if(kind==='video'&&vid.getAttribute('src'))msg(CODEC_MSG)});
+vid.addEventListener('loadedmetadata',()=>{if(kind==='video'&&badVideo())msg(CODEC_MSG)});
 $('#file').addEventListener('change',e=>openFile(e.target.files[0]));
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
@@ -269,7 +273,8 @@ $('#go').addEventListener('click',async()=>{
 });
 
 async function runVideo(){
- if(!vid.duration){await new Promise(r=>vid.addEventListener('loadedmetadata',r,{once:true}))}
+ if(!vid.error&&!vid.duration){await new Promise(r=>{vid.addEventListener('loadedmetadata',r,{once:true});vid.addEventListener('error',r,{once:true})})}
+ if(badVideo()){msg(CODEC_MSG);return}
  await mode('VIDEO');vid.pause();
  const step=1/30,start=vid.currentTime,end=Math.min(vid.duration-.05,start+ +$('#dur').value);
  if(end-start<1.5){msg('Too close to the end of the video: scrub back a bit and try again.');return}

@@ -43,6 +43,17 @@ python3 -m http.server 8000
 
 To use it on a phone, host the folder anywhere that serves static files over HTTPS (GitHub Pages works).
 
+## Troubleshooting
+
+**The video won't load or analyse on a computer, but works on the phone.** iPhones record in HEVC (H.265) by default. Safari plays it, but most desktop browsers can't decode it. The app shows a message when this happens. Either:
+
+- Convert the clip to H.264 MP4. A 720p or 1080p export works fine, or use ffmpeg:
+  ```sh
+  ffmpeg -i input.mov -c:v libx264 -crf 20 -an output.mp4
+  ```
+- Set the iPhone to record H.264 for next time: Settings → Camera → Formats → **Most Compatible**.
+- Or just open the page on the iPhone itself.
+
 ## Project layout
 
 ```
